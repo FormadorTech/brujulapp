@@ -329,6 +329,48 @@ details.faq summary::after{content:"+";float:right;font-family:var(--mono);color
 details.faq[open] summary::after{content:"–"}
 details.faq p{font-size:13.5px;color:var(--tx2);margin:10px 0 0;line-height:1.6}
 .hidden{display:none!important}
+
+/* ============ CUENTA ATRÁS AL PRÓXIMO BLOQUE ============ */
+.countdown-card{background:var(--surf);border-radius:var(--r);padding:15px 16px;
+  display:flex;align-items:center;gap:14px;border:1px solid var(--line);margin-bottom:12px}
+.countdown-num{font-family:var(--mono);font-size:2.8rem;font-weight:900;color:var(--lila);
+  line-height:1;min-width:72px;text-align:center;letter-spacing:-.04em;transition:color .3s}
+.countdown-num.en-curso{color:var(--menta)}
+.countdown-num.pronto{color:var(--ambar)}
+.countdown-num.urgente{color:var(--coral)}
+.countdown-info{flex:1;min-width:0}
+.countdown-label{font:600 10px var(--mono);text-transform:uppercase;letter-spacing:.12em;
+  color:var(--tx3);margin-bottom:4px}
+.countdown-tit{font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;color:var(--tx)}
+.countdown-sub{font-size:12px;color:var(--tx2);margin-top:3px}
+
+/* ============ RACHA BADGE ============ */
+.racha-badge{background:linear-gradient(135deg,var(--ambar-d) 0%,var(--surf) 100%);
+  border:1px solid var(--ambar);border-radius:var(--r);padding:13px 16px;
+  display:flex;align-items:center;gap:12px;margin-top:12px}
+.racha-badge .rn{font:900 2rem/1 var(--mono);color:var(--ambar)}
+.racha-badge .rt{flex:1}
+.racha-badge .rt b{display:block;font-size:13px;color:var(--tx)}
+.racha-badge .rt small{font-size:11px;color:var(--tx2)}
+
+/* ============ MODO SUPERVIVENCIA ============ */
+.modo-super{background:var(--coral-d);border:1px solid var(--coral);border-radius:var(--r);
+  padding:10px 14px;margin-bottom:12px;font-size:12.5px;font-weight:650;color:var(--coral);
+  display:flex;align-items:center;gap:9px}
+
+/* ============ TIMELINE VISUAL (Agenda) ============ */
+.tl-wrap{background:var(--surf);border-radius:var(--r);padding:10px 12px 9px;
+  margin-bottom:12px;border:1px solid var(--line)}
+.tl-track{position:relative;height:46px;background:var(--surf2);border-radius:8px;
+  overflow:hidden;margin-bottom:6px}
+.tl-blk{position:absolute;top:4px;bottom:4px;border-radius:5px;display:flex;
+  align-items:center;justify-content:center;overflow:hidden;cursor:pointer;min-width:3px}
+.tl-blk span{font-size:9px;font-weight:700;color:rgba(255,255,255,.95);
+  white-space:nowrap;padding:0 4px;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.tl-now-line{position:absolute;top:0;bottom:0;width:2px;background:var(--coral);z-index:3}
+.tl-horas{display:flex;justify-content:space-between;padding:0 2px}
+.tl-horas span{font:500 10px var(--mono);color:var(--tx3)}
 </style>
 </head>
 <body>
@@ -835,6 +877,82 @@ function racha(){
   return n;
 }
 
+/* ══════════════ 7b. HELPERS VISUALES ══════════════ */
+
+/* Colores por posición — 7 colores para distinguir bloques visualmente */
+const BLK_COLORS=['var(--lila)','var(--menta)','var(--ambar)','var(--coral)',
+  '#4ECDC4','#A29BFE','#74B9FF'];
+
+/* Devuelve {bloque, minutos, tipo:'curso'|'proximo'} o null */
+function proximoBloque(){
+  const ahora=ahoraMin();
+  const bl=C.bloques.filter(b=>b.fecha===hoyISO())
+    .sort((a,b)=>hm2min(a.ini)-hm2min(b.ini));
+  const enCurso=bl.find(b=>hm2min(b.ini)<=ahora&&hm2min(b.fin)>ahora);
+  if(enCurso) return {bloque:enCurso,minutos:hm2min(enCurso.fin)-ahora,tipo:'curso'};
+  const prox=bl.find(b=>hm2min(b.ini)>ahora);
+  if(prox) return {bloque:prox,minutos:hm2min(prox.ini)-ahora,tipo:'proximo'};
+  return null;
+}
+
+function htmlCountdown(){
+  const p=proximoBloque(); if(!p) return '';
+  const {bloque:b,minutos:m,tipo}=p;
+  const hh=Math.floor(m/60), mm=m%60;
+  const numTxt=hh>0?`${hh}h${String(mm).padStart(2,'0')}`:`${m}min`;
+  const cls=tipo==='curso'?'en-curso':m<=15?'urgente':m<=60?'pronto':'';
+  const label=tipo==='curso'?'En curso · termina en':'Próximo en';
+  return `<div class="countdown-card" id="countdown-card">
+    <div class="countdown-num ${cls}" id="countdown-num">${numTxt}</div>
+    <div class="countdown-info">
+      <div class="countdown-label" id="countdown-label">${label}</div>
+      <div class="countdown-tit">${esc(b.titulo)}</div>
+      <div class="countdown-sub">${esc(b.ini)} – ${esc(b.fin)}${b.lugar?` · ${esc(b.lugar)}`:''}</div>
+    </div>
+  </div>`;
+}
+
+/* Actualiza solo el número sin re-renderizar la vista */
+function actualizarContador(){
+  const num=$('#countdown-num'), lbl=$('#countdown-label');
+  if(!num) return;
+  const p=proximoBloque();
+  if(!p){ const c=$('#countdown-card'); if(c)c.remove(); return; }
+  const {minutos:m,tipo}=p;
+  const hh=Math.floor(m/60), mm=m%60;
+  num.textContent=hh>0?`${hh}h${String(mm).padStart(2,'0')}`:`${m}min`;
+  num.className='countdown-num '+(tipo==='curso'?'en-curso':m<=15?'urgente':m<=60?'pronto':'');
+  if(lbl) lbl.textContent=tipo==='curso'?'En curso · termina en':'Próximo en';
+}
+
+/* HTML del timeline visual para la Agenda */
+function htmlTimeline(bl, diaSeleccionado){
+  if(!bl.length) return '';
+  const ini=C.ajustes.diaIni*60, fin=C.ajustes.diaFin*60, span=fin-ini;
+  const ahora=ahoraMin(), esHoy=diaSeleccionado===hoyISO();
+  let track='';
+  bl.forEach((b,i)=>{
+    const s=hm2min(b.ini),e=hm2min(b.fin);
+    const x=Math.max(0,(s-ini)/span*100);
+    const w=Math.max(1.5,(e-s)/span*100);
+    const enCurso=esHoy&&s<=ahora&&e>ahora;
+    const color=b.hecho?'var(--tx3)':enCurso?'var(--coral)':BLK_COLORS[i%7];
+    const op=b.hecho?'.35':'1';
+    track+=`<div class="tl-blk" style="left:${x.toFixed(1)}%;width:${Math.min(w,100-x).toFixed(1)}%;background:${color};opacity:${op}" title="${esc(b.titulo)}">
+      ${w>6?`<span>${esc(b.titulo)}</span>`:''}
+    </div>`;
+  });
+  if(esHoy&&ahora>=ini&&ahora<=fin){
+    const pct=(ahora-ini)/span*100;
+    track+=`<div class="tl-now-line" style="left:${pct.toFixed(1)}%"></div>`;
+  }
+  let horas='';
+  for(let h=C.ajustes.diaIni;h<=C.ajustes.diaFin;h+=3)
+    horas+=`<span>${String(h).padStart(2,'0')}</span>`;
+  return `<div class="tl-wrap"><div class="tl-track">${track}</div>
+    <div class="tl-horas">${horas}</div></div>`;
+}
+
 /* ══════════════ 8. VISTA · HOY ══════════════ */
 function pintaHoy(){
   const f=hoyISO(), d=diarioDe(f), t=siguienteTarea();
@@ -844,6 +962,27 @@ function pintaHoy(){
   const sinLeer=C.items.filter(i=>!i.archivado&&!i.procesado).length;
 
   let h='';
+
+  /* Cuenta atrás al próximo bloque */
+  h+=htmlCountdown();
+
+  /* Modo supervivencia: energía baja → interfaz mínima */
+  if(d&&d.energia===1&&t){
+    h+=`<div class="modo-super">⚡ Energía baja · solo lo siguiente</div>`;
+    const pasosPend=(t.pasos||[]).filter(p=>!p.hecho);
+    const primer=pasosPend[0];
+    h+=`<div class="next">
+      <div class="eyebrow">${t.vence&&t.vence<hoyISO()?'atrasada':PRIOS[t.prio||0]}${t.est?` · ${t.est} min`:''}</div>
+      <h2>${esc(t.titulo)}</h2>
+      <div class="why">${esc(porQue(t))}</div>
+      ${primer?`<div class="note calm" style="margin:0 0 14px">${svg('play')}<div><b>Primer paso:</b> ${esc(primer.t)}</div></div>`:''}
+      <div class="row">
+        <button class="btn pri" style="flex:1" data-act="foco" data-id="${t.id}">${svg('foco')} Foco ${C.ajustes.foco.trabajo} min</button>
+        <button class="btn ok" data-act="hecha" data-id="${t.id}">${svg('tick')}</button>
+      </div>
+    </div>`;
+    $('#v-hoy').innerHTML=h; return;
+  }
 
   /* Apertura del día */
   if(!d||!d.energia){
@@ -890,11 +1029,20 @@ function pintaHoy(){
   }
 
   /* Marcadores del día */
+  const rachaHoy=racha();
   h+=`<div class="stats" style="margin-top:16px">
     <div class="stat l"><b>${minutosFoco(f)}</b><small>min foco</small></div>
     <div class="stat m"><b>${hechasEn(f)}</b><small>hechas</small></div>
-    <div class="stat a"><b>${racha()}</b><small>días racha</small></div>
+    <div class="stat a"><b>${rachaHoy}</b><small>días racha</small></div>
   </div>`;
+  if(rachaHoy>=3){
+    const msg=rachaHoy>=14?'¡Dos semanas seguidas!':rachaHoy>=7?'¡Una semana entera!':
+              rachaHoy>=5?'Cinco días. Bestia.':'Sigue · no lo rompas ahora';
+    h+=`<div class="racha-badge">
+      <div class="rn">🔥${rachaHoy}</div>
+      <div class="rt"><b>${rachaHoy} días seguidos</b><small>${msg}</small></div>
+    </div>`;
+  }
 
   /* Próximo en agenda */
   h+=`<div class="sec-head"><h2>Lo que viene</h2><button class="btn ghost sm" data-act="ir" data-v="agenda">Ver agenda</button></div>`;
@@ -1070,6 +1218,9 @@ function pintaAgenda(){
     <span class="eyebrow">${bl.length} bloques · ${Math.round(tot/60*10)/10}h</span></div>
     <button class="btn sm pri" data-act="nuevo-bloque">${svg('mas')} Bloque</button>
   </div>`;
+
+  /* Timeline visual del día */
+  h+=htmlTimeline(bl, diaAgenda);
 
   if(!bl.length){
     h+=`<div class="empty">${svg('agenda')}<p>Día en blanco</p>
@@ -1881,6 +2032,7 @@ document.addEventListener('visibilitychange',()=>{
 setInterval(()=>{
   if($('#lock').classList.contains('off')){
     pintarBarraDia();
+    actualizarContador();
     if(PIN&&C.ajustes.autobloqueo&&!Foco.activo&&Date.now()-ultimoUso>C.ajustes.autobloqueo*1000) Cerrojo.cerrar();
   }
 },20000);
