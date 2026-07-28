@@ -921,7 +921,7 @@ const BLK_COLORS=['var(--lila)','var(--menta)','var(--ambar)','var(--coral)',
 /* Devuelve {bloque, minutos, tipo:'curso'|'proximo'} o null */
 function proximoBloque(){
   const ahora=ahoraMin();
-  const bl=C.bloques.filter(b=>b.fecha===hoyISO())
+  const bl=C.bloques.filter(b=>b.fecha===hoyISO()&&!b.todo_el_dia)
     .sort((a,b)=>hm2min(a.ini)-hm2min(b.ini));
   const enCurso=bl.find(b=>hm2min(b.ini)<=ahora&&hm2min(b.fin)>ahora);
   if(enCurso) return {bloque:enCurso,minutos:hm2min(enCurso.fin)-ahora,tipo:'curso'};
@@ -1044,6 +1044,21 @@ function pintaHoy(){
           <div class="nota-pre">${esc((n.titulo?n.cuerpo:n.cuerpo.slice(60)).slice(0,100))}</div>
           <div class="nota-meta"><span class="rec-badge">${est==='vencido'?'Vencido':'Hoy'}</span></div>
         </div>
+      </div>`;
+    });
+  }
+
+  /* Bloques todo-el-día de hoy */
+  const blDiaHoy=C.bloques.filter(b=>b.fecha===f&&b.todo_el_dia);
+  if(blDiaHoy.length){
+    blDiaHoy.forEach(b=>{
+      const em=emojiCat(b.categoria);
+      const label=b.categoria==='cumple'?`🎂 (${esc(b.titulo)})`:b.categoria==='aniver'?`💑 (${esc(b.titulo)})`:`${em} ${esc(b.titulo)}`;
+      const colors={cumple:'var(--ambar)',aniver:'var(--coral)',medico:'var(--menta)',viaje:'var(--lila)',
+        celebra:'var(--ambar)',llamada:'var(--menta)',estudio:'var(--lila)',deporte:'var(--menta)',otro:'var(--tx2)'};
+      const col=colors[b.categoria]||'var(--lila)';
+      h+=`<div class="evento-banner" style="background:var(--surf2);border:1px solid ${col};color:${col}" data-bloque="${b.id}">
+        <div style="flex:1"><div class="ev-tit">${label}</div><div class="ev-meta">Todo el día</div></div>
       </div>`;
     });
   }
@@ -1344,12 +1359,30 @@ function pintaAgenda(){
     for(let i=1;i<bl.length;i++) if(hm2min(bl[i].ini)<hm2min(bl[i-1].fin)) solape=true;
     if(solape) h+=`<div class="note warn">${svg('alerta')}<div>Hay bloques que se pisan. Elige uno; el día no da para los dos.</div></div>`;
 
-    h+=bl.map(b=>{
+    // Separar bloques todo-el-día del resto
+    const blDia=bl.filter(b=>b.todo_el_dia), blHora=bl.filter(b=>!b.todo_el_dia);
+    if(blDia.length){
+      h+=`<div style="margin-bottom:10px">`;
+      blDia.forEach(b=>{
+        const em=emojiCat(b.categoria);
+        const label=b.categoria==='cumple'?`🎂 (${esc(b.titulo)})`:b.categoria==='aniver'?`💑 (${esc(b.titulo)})`:`${em} ${esc(b.titulo)}`;
+        const colors={cumple:'var(--ambar)',aniver:'var(--coral)',medico:'var(--menta)',viaje:'var(--lila)',
+          celebra:'var(--ambar)',llamada:'var(--menta)',estudio:'var(--lila)',deporte:'var(--menta)',otro:'var(--tx2)'};
+        const col=colors[b.categoria]||'var(--lila)';
+        h+=`<div class="evento-banner" style="background:var(--surf2);border:1px solid ${col};color:${col};${b.hecho?'opacity:.5':''}" data-bloque="${b.id}">
+          <div style="flex:1"><div class="ev-tit">${label}</div></div>
+          ${b.hecho?'<span style="font-size:11px">✓ Hecho</span>':''}
+        </div>`;
+      });
+      h+=`</div>`;
+    }
+    h+=blHora.map(b=>{
       const enCurso=esHoy&&hm2min(b.ini)<=ahora&&hm2min(b.fin)>ahora;
+      const em=emojiCat(b.categoria);
       return `<div class="blk ${b.hecho?'done':''} ${enCurso?'now':''}" data-bloque="${b.id}">
         <div class="blk-h">${esc(b.ini)}<small>${esc(b.fin)}</small></div>
         <div style="flex:1;min-width:0">
-          <div class="li-t">${esc(b.titulo)}</div>
+          <div class="li-t">${em?em+' ':''} ${esc(b.titulo)}</div>
           ${b.lugar?`<div class="li-s">${esc(b.lugar)}</div>`:''}
           <div class="li-m">
             <span class="tag">${hm2min(b.fin)-hm2min(b.ini)} min</span>
@@ -1664,7 +1697,7 @@ function pintaAjustes(){
   <details class="faq"><summary>Esto no sustituye a un profesional</summary>
     <p>Es una herramienta de organización, no un tratamiento ni un diagnóstico. Si el TDAH te está complicando la vida, lo que más cambia las cosas es la evaluación y el acompañamiento de un profesional; esta app solo te quita carga de la cabeza mientras tanto.</p></details>
   <p class="eyebrow" style="text-align:center;margin:26px 0 8px">Brújula · funciona sin internet · v1.0</p>`;
-  $('#v-ajustes').innerHTML=hProg+h;
+  $('#v-ajustes').innerHTML=h;
   tamano().then(t=>{
     if(!t||!t.cuota)return;
     const p=t.uso/t.cuota*100;
@@ -1997,44 +2030,96 @@ function hojaConvertir(tipo, id){
 }
 
 /* ---------- EDITOR DE BLOQUE ---------- */
+/* Categorías de bloque con emoji */
+const BLK_CATS=[
+  {v:'normal',  e:'',   l:'Sin categoría'},
+  {v:'cumple',  e:'🎂', l:'Cumpleaños'},
+  {v:'aniver',  e:'💑', l:'Aniversario'},
+  {v:'medico',  e:'🏥', l:'Médico / cita'},
+  {v:'viaje',   e:'✈️', l:'Viaje'},
+  {v:'celebra', e:'🎉', l:'Celebración'},
+  {v:'llamada', e:'📞', l:'Llamada'},
+  {v:'estudio', e:'📚', l:'Estudio'},
+  {v:'deporte', e:'🏃', l:'Deporte'},
+  {v:'otro',    e:'📌', l:'Otro'},
+];
+function emojiCat(cat){ return (BLK_CATS.find(c=>c.v===cat)||{e:''}).e }
+
 function editorBloque(id,pre){
   const b=id?C.bloques.find(x=>x.id===id):null;
   const nuevo=!b;
   const ini=Math.min(22*60,Math.max(C.ajustes.diaIni*60,Math.ceil(ahoraMin()/15)*15));
-  const d={titulo:'',fecha:diaAgenda,ini:min2hm(ini),fin:min2hm(ini+60),lugar:'',notas:'',hecho:false,...(b||{}),...(pre||{})};
-  hoja(`<h2>${nuevo?'Reservar un hueco':'Bloque'}</h2>
-    <p class="lead">${nuevo?'Dale una hora concreta. Lo que no tiene hora no se hace.':''}</p>
-    <div class="field"><label>Qué vas a hacer</label>
-      <input id="b-tit" value="${esc(d.titulo)}" placeholder="Responder correos" maxlength="110"></div>
+  const d={titulo:'',fecha:diaAgenda,ini:min2hm(ini),fin:min2hm(ini+60),lugar:'',notas:'',hecho:false,
+    todo_el_dia:false,categoria:'normal',...(b||{}),...(pre||{})};
+  hoja(`<h2>${nuevo?'Añadir a la agenda':'Bloque'}</h2>
+    <div class="field"><label>Qué es</label>
+      <input id="b-tit" value="${esc(d.titulo)}" placeholder="Ej.: Reunión de equipo · María" maxlength="110"></div>
     <div class="field"><label>Día</label><input type="date" id="b-fecha" value="${esc(d.fecha)}"></div>
-    <div class="grid2">
-      <div class="field"><label>Desde</label><input type="time" id="b-ini" value="${esc(d.ini)}" step="300"></div>
-      <div class="field"><label>Hasta</label><input type="time" id="b-fin" value="${esc(d.fin)}" step="300"></div>
+
+    <div class="field"><label>¿Tiene una hora concreta?</label>
+      <div class="seg mini" id="b-modo">
+        <button data-m="hora" class="${!d.todo_el_dia?'on':''}">⏰ Con hora</button>
+        <button data-m="dia" class="${d.todo_el_dia?'on':''}">📅 Todo el día</button>
+      </div>
     </div>
-    <div class="chips" style="margin-bottom:12px">${[15,25,45,60,90].map(m=>`<button class="chip" data-dur="${m}">${m} min</button>`).join('')}</div>
+
+    <div id="b-horas-wrap">
+      <div class="grid2">
+        <div class="field"><label>Desde</label><input type="time" id="b-ini" value="${esc(d.ini)}" step="300"></div>
+        <div class="field"><label>Hasta</label><input type="time" id="b-fin" value="${esc(d.fin)}" step="300"></div>
+      </div>
+      <div class="chips" id="b-durs" style="margin-bottom:12px">${[15,25,45,60,90].map(m=>`<button class="chip" data-dur="${m}">${m} min</button>`).join('')}</div>
+    </div>
+
+    <div class="field"><label>Categoría</label>
+      <div class="chips" id="b-cats" style="flex-wrap:wrap">${BLK_CATS.map(cat=>`<button class="chip ${d.categoria===cat.v?'on':''}" data-cat="${cat.v}">${cat.e||'—'} ${cat.l}</button>`).join('')}</div>
+    </div>
     <div class="field"><label>Dónde (opcional)</label><input id="b-lugar" value="${esc(d.lugar)}" maxlength="80"></div>
-    <button class="btn pri full" id="b-ok">${nuevo?'Reservar':'Guardar'}</button>
+    <button class="btn pri full" id="b-ok">${nuevo?'Añadir':'Guardar'}</button>
     ${!nuevo?`<div class="grid2" style="margin-top:10px">
         <button class="btn ${d.hecho?'ok':''}" data-act="bloque-hecho" data-id="${d.id}">${svg('tick')} ${d.hecho?'Hecho':'Marcar hecho'}</button>
         <button class="btn" data-act="ics-bloque" data-id="${d.id}">${svg('descarga')} .ics</button>
       </div>
       <button class="btn dan full" data-act="bloque-borrar" data-id="${d.id}" style="margin-top:10px">${svg('papelera')} Borrar bloque</button>`
-    :`<button class="btn full ghost" id="b-ok-ics" style="margin-top:10px">${svg('descarga')} Reservar y enviar al calendario</button>`}`,
+    :`<button class="btn full ghost" id="b-ok-ics" style="margin-top:10px">${svg('descarga')} Añadir y enviar al calendario</button>`}`,
   ()=>{
-    $('#sheet-body').querySelector('.chips').onclick=e=>{
-      const c=e.target.closest('.chip'); if(!c)return;
-      $('#b-fin').value=min2hm(Math.min(23*60+59,hm2min($('#b-ini').value)+ +c.dataset.dur));
+    let todoElDia=d.todo_el_dia, categoria=d.categoria||'normal';
+
+    const toggleModo=()=>{
+      const wrap=$('#b-horas-wrap');
+      if(wrap) wrap.style.display=todoElDia?'none':'block';
+    };
+    toggleModo();
+
+    $('#b-modo').onclick=e=>{
+      const btn=e.target.closest('button'); if(!btn)return;
+      todoElDia=btn.dataset.m==='dia';
+      [...$('#b-modo').children].forEach(x=>x.classList.toggle('on',x.dataset.m===(todoElDia?'dia':'hora')));
+      toggleModo();
+    };
+    $('#b-cats').onclick=e=>{
+      const btn=e.target.closest('.chip'); if(!btn)return;
+      categoria=btn.dataset.cat;
+      [...$('#b-cats').children].forEach(x=>x.classList.toggle('on',x.dataset.cat===categoria));
+    };
+    const dursWrap=$('#b-durs');
+    if(dursWrap) dursWrap.onclick=e=>{
+      const ch=e.target.closest('.chip'); if(!ch)return;
+      $('#b-fin').value=min2hm(Math.min(23*60+59,hm2min($('#b-ini').value)+ +ch.dataset.dur));
     };
     const salvar=async ics=>{
-      const tit=$('#b-tit').value.trim(); if(!tit) return aviso('¿Qué vas a hacer?');
-      if(hm2min($('#b-fin').value)<=hm2min($('#b-ini').value)) return aviso('La hora de fin va después');
-      const base={titulo:tit,fecha:$('#b-fecha').value||hoyISO(),ini:$('#b-ini').value,fin:$('#b-fin').value,
-        lugar:$('#b-lugar').value.trim(),tareaId:d.tareaId||''};
+      const tit=$('#b-tit').value.trim(); if(!tit) return aviso('¿Qué es?');
+      let bIni=$('#b-ini')?.value||'', bFin=$('#b-fin')?.value||'';
+      if(!todoElDia && hm2min(bFin)<=hm2min(bIni)) return aviso('La hora de fin va después');
+      const base={titulo:tit,fecha:$('#b-fecha').value||hoyISO(),
+        ini:todoElDia?'00:00':bIni, fin:todoElDia?'23:59':bFin,
+        todo_el_dia:todoElDia, categoria,
+        lugar:$('#b-lugar').value.trim(), tareaId:d.tareaId||''};
       let obj;
       if(nuevo){ obj={id:uid(),hecho:false,creado:Date.now(),...base}; C.bloques.push(obj) }
       else { Object.assign(b,base); obj=b }
       diaAgenda=obj.fecha;
-      await guardar(); cerrarHoja(); aviso('En la agenda');
+      await guardar(); cerrarHoja(); aviso(todoElDia?'Añadido al día':'En la agenda');
       if(ics) bajarICS([obj],`bloque-${obj.fecha}`);
       irA('agenda');
     };
@@ -2402,5 +2487,4 @@ setInterval(()=>{
 })();
 </script>
 </body>
-</html>  let hProg=`<div class="sec-head"><h2>Progreso</h2></div>
-    <button class="btn full ghost" data-act="ir" data-v="progreso" style="margin-bottom:18px">${svg('progreso')} Ver estadísticas y progreso</button>`;
+</html>
