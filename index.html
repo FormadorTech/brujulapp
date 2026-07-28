@@ -330,6 +330,37 @@ details.faq[open] summary::after{content:"–"}
 details.faq p{font-size:13.5px;color:var(--tx2);margin:10px 0 0;line-height:1.6}
 .hidden{display:none!important}
 
+/* ============ CARRUSEL SOLO LO SIGUIENTE ============ */
+.next-nav{display:flex;align-items:center;justify-content:space-between;margin-top:12px;
+  padding-top:10px;border-top:1px dashed var(--line)}
+.next-flecha{width:40px;height:36px;border-radius:11px;background:var(--surf2);
+  border:1px solid var(--line);font-size:20px;color:var(--tx2);line-height:1}
+.next-flecha:active{background:var(--lila);color:#fff}
+.next-dots{display:flex;gap:6px;align-items:center}
+.next-dots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.15s}
+.next-dots i.on{background:var(--lila);transform:scale(1.3)}
+
+/* ============ RANKING TAREAS ============ */
+.rank-btns{display:flex;flex-direction:column;gap:2px;flex:none;margin-left:2px}
+.rank-btns button{width:30px;height:26px;border-radius:8px;background:var(--surf2);
+  border:1px solid var(--line);color:var(--tx2);font-size:13px;line-height:1;display:grid;place-items:center}
+.rank-btns button:active{background:var(--lila);color:#fff}
+.rank-num{font:700 11px var(--mono);color:var(--tx3);min-width:18px;text-align:center;flex:none;margin-top:9px}
+
+/* ============ SPLASH FRASE MOTIVADORA ============ */
+#splash{position:fixed;inset:0;z-index:95;background:var(--bg);display:flex;
+  flex-direction:column;align-items:center;justify-content:center;padding:34px;
+  text-align:center;cursor:pointer;transition:opacity .45s}
+#splash.out{opacity:0;pointer-events:none}
+#splash .fr{font-size:23px;font-weight:750;line-height:1.45;max-width:340px;
+  letter-spacing:-.015em;color:var(--tx)}
+#splash .fa{margin-top:16px;font:600 11px var(--mono);letter-spacing:.16em;
+  text-transform:uppercase;color:var(--tx3)}
+#splash .toca{position:absolute;bottom:calc(var(--safe-b) + 34px);font-size:12px;color:var(--tx3)}
+#splash .barra{position:absolute;top:0;left:0;height:3px;background:var(--lila);
+  animation:splashbar 10s linear forwards}
+@keyframes splashbar{from{width:0}to{width:100%}}
+
 /* ============ CUENTA ATRÁS AL PRÓXIMO BLOQUE ============ */
 .countdown-card{background:var(--surf);border-radius:var(--r);padding:15px 16px;
   display:flex;align-items:center;gap:14px;border:1px solid var(--line);margin-bottom:12px}
@@ -405,6 +436,14 @@ details.faq p{font-size:13.5px;color:var(--tx2);margin:10px 0 0;line-height:1.6}
 </style>
 </head>
 <body>
+
+<!-- ═══════════════ SPLASH ═══════════════ -->
+<div id="splash">
+  <div class="barra"></div>
+  <div class="fr" id="splash-frase"></div>
+  <div class="fa" id="splash-autor"></div>
+  <div class="toca">Toca para entrar</div>
+</div>
 
 <!-- ═══════════════ CERROJO ═══════════════ -->
 <div id="lock">
@@ -890,6 +929,28 @@ function siguienteTarea(){
   };
   return tareasVivas().sort((a,b)=>puntua(b)-puntua(a))[0]||null;
 }
+/* Lista completa ordenada: manual primero (campo orden), luego puntuación */
+function tareasOrdenadas(){
+  const d=diarioDe(hoyISO());
+  const energiaHoy=d?d.energia:null;
+  const hoy=hoyISO();
+  const puntua=t=>{
+    let p=0;
+    if(t.vence){ if(t.vence<hoy)p+=100; else if(t.vence===hoy)p+=60; else p+=Math.max(0,20-((deISO(t.vence)-deISO(hoy))/864e5)) }
+    p+=(t.prio||0)*25;
+    if(energiaHoy&&t.energia) p += (t.energia<=energiaHoy? 18 : -22);
+    if(t.pasos&&t.pasos.length) p+=8;
+    if((t.est||0)>0 && (t.est||0)<=15) p+=6;
+    p+=Math.min(10,(Date.now()-t.creado)/864e5);
+    return p;
+  };
+  return tareasVivas().sort((a,b)=>{
+    const oa=a.orden??999, ob=b.orden??999;
+    if(oa!==ob) return oa-ob;
+    return puntua(b)-puntua(a);
+  });
+}
+let idxSiguiente=0;
 function porQue(t){
   const hoy=hoyISO();
   if(!t) return '';
@@ -1122,21 +1183,29 @@ function pintaHoy(){
     </div>`;
   }
 
-  /* SOLO LO SIGUIENTE */
-  h+=`<div class="sec-head"><h2>Solo lo siguiente</h2><span class="eyebrow">1 de ${tareasVivas().length}</span></div>`;
-  if(t){
-    const pasosPend=(t.pasos||[]).filter(p=>!p.hecho);
+  /* SOLO LO SIGUIENTE — carrusel deslizable */
+  const cola=tareasOrdenadas();
+  if(idxSiguiente>=cola.length) idxSiguiente=0;
+  const tc=cola[idxSiguiente]||null;
+  h+=`<div class="sec-head"><h2>Solo lo siguiente</h2><span class="eyebrow">${cola.length?`${idxSiguiente+1} de ${cola.length}`:'0'}</span></div>`;
+  if(tc){
+    const pasosPend=(tc.pasos||[]).filter(p=>!p.hecho);
     const primer=pasosPend[0];
-    h+=`<div class="next">
-      <div class="eyebrow">${t.vence&&t.vence<hoyISO()?'atrasada':PRIOS[t.prio||0]}${t.est?` · ${t.est} min`:''}</div>
-      <h2>${esc(t.titulo)}</h2>
-      <div class="why">${esc(porQue(t))}</div>
+    h+=`<div class="next" id="next-card">
+      <div class="eyebrow">${tc.vence&&tc.vence<hoyISO()?'atrasada':PRIOS[tc.prio||0]}${tc.est?` · ${tc.est} min`:''}</div>
+      <h2>${esc(tc.titulo)}</h2>
+      <div class="why">${esc(porQue(tc))}</div>
       ${primer?`<div class="note calm" style="margin:0 0 14px">${svg('play')}<div><b>Primer paso:</b> ${esc(primer.t)}</div></div>`:''}
       <div class="row">
-        <button class="btn pri" style="flex:1" data-act="foco" data-id="${t.id}">${svg('foco')} Foco ${C.ajustes.foco.trabajo} min</button>
-        <button class="btn ok" data-act="hecha" data-id="${t.id}">${svg('tick')}</button>
+        <button class="btn pri" style="flex:1" data-act="foco" data-id="${tc.id}">${svg('foco')} Foco ${C.ajustes.foco.trabajo} min</button>
+        <button class="btn ok" data-act="hecha" data-id="${tc.id}">${svg('tick')}</button>
       </div>
-      ${(!t.pasos||!t.pasos.length)?`<button class="btn ghost sm full" style="margin-top:9px" data-act="ver-tarea" data-id="${t.id}">Es demasiado grande · trocearla</button>`:''}
+      ${(!tc.pasos||!tc.pasos.length)?`<button class="btn ghost sm full" style="margin-top:9px" data-act="ver-tarea" data-id="${tc.id}">Es demasiado grande · trocearla</button>`:''}
+      ${cola.length>1?`<div class="next-nav">
+        <button class="next-flecha" data-nav="-1" aria-label="Anterior">‹</button>
+        <div class="next-dots">${cola.slice(0,7).map((_,i)=>`<i class="${i===Math.min(idxSiguiente,6)?'on':''}"></i>`).join('')}${cola.length>7?'…':''}</div>
+        <button class="next-flecha" data-nav="1" aria-label="Siguiente">›</button>
+      </div>`:''}
     </div>`;
   }else{
     h+=`<div class="empty">${svg('vacio')}<p>Nada pendiente</p><small>Pulsa + para capturar lo primero que te ronde la cabeza.</small></div>`;
@@ -1213,6 +1282,27 @@ function pintaHoy(){
       d.cierre=v; await guardar(); sonar(880,.18); vibrar(30); aviso('Día cerrado. Bien.'); pintaHoy();
     };
   }
+
+  /* Carrusel: flechas + gesto de deslizar */
+  const nc=$('#next-card');
+  if(nc){
+    const total=tareasOrdenadas().length;
+    const mover=dir=>{
+      idxSiguiente=(idxSiguiente+dir+total)%total;
+      vibrar(8); pintaHoy();
+    };
+    nc.querySelectorAll('.next-flecha').forEach(b=>{
+      b.onclick=e=>{ e.stopPropagation(); mover(+b.dataset.nav) };
+    });
+    let x0=null,y0=null;
+    nc.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});
+    nc.addEventListener('touchend',e=>{
+      if(x0==null)return;
+      const dx=e.changedTouches[0].clientX-x0, dy=e.changedTouches[0].clientY-y0;
+      x0=y0=null;
+      if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.4) mover(dx<0?1:-1);
+    },{passive:true});
+  }
 }
 
 /* ══════════════ 9. VISTA · BANDEJA ══════════════ */
@@ -1276,6 +1366,8 @@ function pintaTareas(){
   };
   const lista=C.tareas.filter(F[filtroTareas]).sort((a,b)=>{
     if(filtroTareas==='hechas') return (b.hechaEn||0)-(a.hechaEn||0);
+    const oa=a.orden??999, ob=b.orden??999;
+    if(oa!==ob) return oa-ob;
     const va=a.vence||'9999', vb=b.vence||'9999';
     return va===vb ? (b.prio||0)-(a.prio||0) : va<vb?-1:1;
   });
@@ -1291,10 +1383,12 @@ function pintaTareas(){
     h+=`<div class="empty">${svg('tareas')}<p>${filtroTareas==='hechas'?'Aún nada terminado':'Nada aquí'}</p>
       <small>${filtroTareas==='hechas'?'Cuando marques algo aparecerá en esta lista. Sirve para verlo cuando parezca que no avanzas.':'Pulsa + para añadir una tarea, o convierte algo de la bandeja.'}</small></div>`;
   }else{
-    h+=lista.map(t=>{
+    const mostrarRank=filtroTareas==='abiertas';
+    h+=lista.map((t,ix)=>{
       const pend=(t.pasos||[]).filter(p=>!p.hecho).length, tot=(t.pasos||[]).length;
       const atras=!t.hecha&&t.vence&&t.vence<hoy;
       return `<div class="li ${t.hecha?'hecha':''}" data-tarea="${t.id}">
+        ${mostrarRank?`<span class="rank-num">${ix+1}</span>`:''}
         <button class="check ${t.hecha?'on':''}" data-act="hecha" data-id="${t.id}" aria-label="Marcar">${svg('tick',3)}</button>
         <div class="li-body">
           <div class="li-t">${esc(t.titulo)}</div>
@@ -1306,6 +1400,10 @@ function pintaTareas(){
             ${tot?`<span class="tag" style="color:var(--lila);border-color:var(--lila)">${tot-pend}/${tot} pasos</span>`:''}
           </div>
         </div>
+        ${mostrarRank&&!t.hecha?`<div class="rank-btns">
+          <button data-act="rank" data-dir="-1" data-id="${t.id}" aria-label="Subir">▲</button>
+          <button data-act="rank" data-dir="1" data-id="${t.id}" aria-label="Bajar">▼</button>
+        </div>`:''}
         ${!t.hecha?`<button class="icon-btn" data-act="foco" data-id="${t.id}" aria-label="Foco" style="width:36px;height:36px">${svg('foco')}</button>`:''}
       </div>`;
     }).join('');
@@ -2096,6 +2194,7 @@ function editorBloque(id,pre){
         <button class="btn ${d.hecho?'ok':''}" data-act="bloque-hecho" data-id="${d.id}">${svg('tick')} ${d.hecho?'Hecho':'Marcar hecho'}</button>
         <button class="btn" data-act="ics-bloque" data-id="${d.id}">${svg('descarga')} .ics</button>
       </div>
+      <button class="btn full ghost" data-act="bloque-a-tarea" data-id="${d.id}" style="margin-top:8px">${svg('convertir')} Devolver a tareas (quedó a medias)</button>
       <button class="btn dan full" data-act="bloque-borrar" data-id="${d.id}" style="margin-top:10px">${svg('papelera')} Borrar bloque</button>`
     :`<button class="btn full ghost" id="b-ok-ics" style="margin-top:10px">${svg('descarga')} Añadir y enviar al calendario</button>`}`,
   ()=>{
@@ -2344,6 +2443,39 @@ document.addEventListener('click',async e=>{
         catch(x){ aviso('Cópialo manualmente') } break;
       }
 
+
+      case 'rank':{
+        const dir=+e.target.closest('[data-dir]').dataset.dir;
+        // Normalizar: asignar orden secuencial según la vista actual de abiertas
+        const abiertas=C.tareas.filter(x=>!x.hecha).sort((a,b)=>{
+          const oa=a.orden??999, ob=b.orden??999;
+          if(oa!==ob) return oa-ob;
+          const va=a.vence||'9999', vb=b.vence||'9999';
+          return va===vb ? (b.prio||0)-(a.prio||0) : va<vb?-1:1;
+        });
+        abiertas.forEach((x,i)=>x.orden=i);
+        const pos=abiertas.findIndex(x=>x.id===id);
+        const nuevo2=pos+dir;
+        if(pos<0||nuevo2<0||nuevo2>=abiertas.length) break;
+        [abiertas[pos].orden,abiertas[nuevo2].orden]=[abiertas[nuevo2].orden,abiertas[pos].orden];
+        await guardar(); vibrar(8); pintaTareas(); break;
+      }
+
+      case 'bloque-a-tarea':{
+        const bl=C.bloques.find(x=>x.id===id); if(!bl)break;
+        let t=bl.tareaId?C.tareas.find(x=>x.id===bl.tareaId):null;
+        if(t){
+          t.hecha=false; t.hechaEn=null; t.orden=-1;   // vuelve arriba del ranking
+          aviso('Vuelve a tus tareas, la primera');
+        }else{
+          C.tareas.unshift({id:uid(),titulo:bl.titulo||'Desde la agenda',notas:bl.notas||'',
+            pasos:[],est:Math.max(0,hm2min(bl.fin)-hm2min(bl.ini)),energia:0,prio:1,vence:bl.fecha,
+            hecha:false,creado:Date.now(),orden:-1});
+          aviso('Creada como tarea');
+        }
+        C.bloques=C.bloques.filter(x=>x.id!==id);
+        await guardar(); cerrarHoja(); irA('tareas'); break;
+      }
       case 'nueva-nota': editorNota(null); break;
       case 'ver-nota': editorNota(id); break;
       case 'nota-archivar':{
@@ -2391,11 +2523,12 @@ document.addEventListener('click',async e=>{
       case 'convertir-a-bloque':{
         const origen=e.target.closest('[data-origen]')?.dataset?.origen||'tarea';
         let titulo='',notas='';
-        if(origen==='tarea'){ const t=C.tareas.find(x=>x.id===id);if(!t)break;titulo=t.titulo;notas=t.notas||'';t.hecha=true; }
+        let idTarea='';
+        if(origen==='tarea'){ const t=C.tareas.find(x=>x.id===id);if(!t)break;titulo=t.titulo;notas=t.notas||'';idTarea=t.id; }
         else if(origen==='nota'){ const n=C.notas.find(x=>x.id===id);if(!n)break;titulo=n.titulo||n.cuerpo.slice(0,60);notas=n.cuerpo;n.archivada=true; }
         else if(origen==='item'){ const i=C.items.find(x=>x.id===id);if(!i)break;titulo=i.titulo;notas=[i.texto,i.url].filter(Boolean).join('\n');i.procesado=true; }
         await guardar(); cerrarHoja();
-        setTimeout(()=>editorBloque(null,{titulo:titulo||'Nuevo bloque',fecha:hoyISO(),notas}),220); break;
+        setTimeout(()=>editorBloque(null,{titulo:titulo||'Nuevo bloque',fecha:hoyISO(),notas,tareaId:idTarea}),220); break;
       }
       case 'convertir-a-item':{
         const origen=e.target.closest('[data-origen]')?.dataset?.origen||'tarea';
@@ -2493,8 +2626,49 @@ setInterval(()=>{
   });
 })();
 
+/* ══════════════ 21b. FRASE DE APERTURA ══════════════
+   10 segundos, saltable con un toque. Frases pensadas para
+   cerebros TDAH: nada de "esfuérzate más", todo de empezar
+   pequeño y de perdonarse el día malo. */
+const FRASES=[
+  ['Hecho es mejor que perfecto.','sobre empezar'],
+  ['No tienes que verlo todo. Solo el primer paso.','sobre la niebla'],
+  ['Dos minutos cuentan. Cinco son una victoria.','sobre el tamaño'],
+  ['Tu cerebro no está roto. Solo funciona con otro manual.','sobre ti'],
+  ['El día malo no borra la racha. Mañana sigues.','sobre recaer'],
+  ['Lo que no tiene hora, no existe. Dale una.','sobre la agenda'],
+  ['Empieza mal, pero empieza.','sobre el arranque'],
+  ['Sacarlo de la cabeza ya es avanzar.','sobre capturar'],
+  ['No es pereza. Es que aún no lo has troceado.','sobre el bloqueo'],
+  ['Una cosa. Solo una. Y luego ya veremos.','sobre el foco'],
+  ['Descansar también es parte del plan.','sobre la pausa'],
+  ['El que hiciste ayer también cuenta hoy.','sobre el progreso'],
+  ['Perfeccionar es otra forma de posponer.','sobre soltar'],
+  ['Si te acordaste, apúntalo. Tu memoria no es el sitio.','sobre confiar'],
+  ['Lo urgente grita. Lo importante espera. Elige tú.','sobre priorizar'],
+  ['Media tarea hecha sigue siendo media tarea hecha.','sobre lo incompleto'],
+  ['Hoy solo tienes que ganar la mañana.','sobre el alcance'],
+  ['El reloj no es tu enemigo. Es que no lo estabas mirando.','sobre el tiempo'],
+];
+function abrirSplash(){
+  const sp=$('#splash'); if(!sp) return;
+  const [fr,au]=FRASES[Math.floor(Math.random()*FRASES.length)];
+  $('#splash-frase').textContent=fr;
+  $('#splash-autor').textContent=au;
+  let cerrado=false;
+  const cerrar=()=>{
+    if(cerrado) return; cerrado=true;
+    sp.classList.add('out');
+    setTimeout(()=>sp.remove(),480);
+  };
+  sp.addEventListener('click',cerrar);
+  sp.addEventListener('touchstart',cerrar,{passive:true});
+  setTimeout(cerrar,10000);
+}
+
 /* ══════════════ 22. ARRANQUE ══════════════ */
 (async function(){
+  abrirSplash();
   await Almacen.iniciar();
   await Cerrojo.arrancar();
   /* Migración: bloques creados como 00:00-23:59 antes de existir "todo el día" */
