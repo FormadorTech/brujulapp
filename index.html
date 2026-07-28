@@ -388,6 +388,7 @@ details.faq p{font-size:13.5px;color:var(--tx2);margin:10px 0 0;line-height:1.6}
 .evento-viaje{background:var(--ambar-d);border:1px solid var(--ambar);color:var(--ambar)}
 .evento-festivo{background:var(--menta-d);border:1px solid var(--menta);color:var(--menta)}
 .evento-otro{background:var(--lila-d);border:1px solid var(--lila);color:var(--lila)}
+.evento-cumple{background:var(--ambar-d);border:1px solid var(--ambar);color:var(--ambar)}
 
 /* ============ TIMELINE VISUAL (Agenda) ============ */
 .tl-wrap{background:var(--surf);border-radius:var(--r);padding:10px 12px 9px;
@@ -1074,7 +1075,7 @@ function pintaHoy(){
           <div class="ev-tit">${esc(ev.titulo)}</div>
           <div class="ev-meta">${total>1?`Día ${dia} de ${total} · `:''}${fechaCorta(ev.fecha_ini)}${total>1?' → '+fechaCorta(ev.fecha_fin):''}</div>
         </div>
-        <div style="font-size:20px">${{ausencia:'🚫',viaje:'✈️',festivo:'🎉',otro:'📅'}[ev.tipo]||'📅'}</div>
+        <div style="font-size:20px">${{cumple:'🎂',ausencia:'🚫',viaje:'✈️',festivo:'🎉',otro:'📅'}[ev.tipo]||'📅'}</div>
       </div>`;
     });
   }
@@ -1342,11 +1343,11 @@ function pintaAgenda(){
           <div class="ev-tit">${esc(ev.titulo)}</div>
           <div class="ev-meta">${total>1?`Día ${dia}/${total} · `:''}${fechaCorta(ev.fecha_ini)}${total>1?' → '+fechaCorta(ev.fecha_fin):''}</div>
         </div>
-        <div style="font-size:18px">${{ausencia:'🚫',viaje:'✈️',festivo:'🎉',otro:'📅'}[ev.tipo]||'📅'}</div>
+        <div style="font-size:18px">${{cumple:'🎂',ausencia:'🚫',viaje:'✈️',festivo:'🎉',otro:'📅'}[ev.tipo]||'📅'}</div>
       </div>`;
     }).join('');
   }
-  h+=`<button class="btn ghost sm" data-act="nuevo-evento" style="margin-bottom:8px;width:100%">${svg('evento')} + Añadir evento de varios días</button>`;
+  h+=`<button class="btn ghost sm" data-act="nuevo-evento" style="margin-bottom:8px;width:100%">${svg('evento')} + Fecha importante (cumple, festivo, ausencia…)</button>`;
 
   /* Timeline visual del día */
   h+=htmlTimeline(bl, diaAgenda);
@@ -1978,37 +1979,51 @@ function editorEvento(id, pre){
   const ev=id?(C.eventos||[]).find(x=>x.id===id):null;
   const nuevo=!ev;
   const hoy=hoyISO();
-  const d={titulo:'',descripcion:'',fecha_ini:pre?.fecha||hoy,fecha_fin:pre?.fecha_fin||sumaDias(hoy,1),tipo:'ausencia',...(ev||{})};
+  const d={titulo:'',descripcion:'',fecha_ini:pre?.fecha||hoy,fecha_fin:pre?.fecha_fin||pre?.fecha||hoy,tipo:'cumple',...(ev||{})};
   const TIPOS=[
+    {v:'cumple',  e:'🎂',l:'Cumpleaños'},
+    {v:'festivo', e:'🎉',l:'Festivo / celebración'},
     {v:'ausencia',e:'🚫',l:'Ausencia de persona'},
-    {v:'viaje',   e:'✈️',l:'Viaje o desplazamiento'},
-    {v:'festivo', e:'🎉',l:'Festivo / evento especial'},
-    {v:'otro',    e:'📅',l:'Otro bloqueo de días'}
+    {v:'viaje',   e:'✈️',l:'Viaje'},
+    {v:'otro',    e:'📅',l:'Otro'}
   ];
-  hoja(`<h2>${nuevo?'Evento de varios días':'Editar evento'}</h2>
-    <p class="lead">Para bloquear días completos: ausencias, viajes, festivos…</p>
+  const esUnDia=d.fecha_ini===d.fecha_fin;
+  hoja(`<h2>${nuevo?'Fecha importante':'Editar evento'}</h2>
+    <p class="lead">Cumpleaños, festivos, ausencias… No bloquean tu tiempo: solo aparecen como aviso en el día.</p>
     <div class="field"><label>Qué es</label>
-      <input id="ev-tit" value="${esc(d.titulo)}" placeholder="Ej.: María en formación" maxlength="110"></div>
+      <input id="ev-tit" value="${esc(d.titulo)}" placeholder="Ej.: Cumple de María" maxlength="110"></div>
     <div class="field"><label>Tipo</label>
       <div class="seg mini" id="ev-tipo">
         ${TIPOS.map(t=>`<button data-v="${t.v}" class="${d.tipo===t.v?'on':''}">${t.e} ${t.l}</button>`).join('')}
       </div>
     </div>
+    <div class="field"><label>¿Cuánto dura?</label>
+      <div class="seg mini" id="ev-dur">
+        <button data-m="uno" class="${esUnDia?'on':''}">Un solo día</button>
+        <button data-m="varios" class="${!esUnDia?'on':''}">Varios días</button>
+      </div>
+    </div>
     <div class="grid2">
-      <div class="field"><label>Desde</label><input type="date" id="ev-ini" value="${esc(d.fecha_ini)}"></div>
-      <div class="field"><label>Hasta (incluido)</label><input type="date" id="ev-fin" value="${esc(d.fecha_fin)}"></div>
+      <div class="field"><label id="ev-lbl-ini">${esUnDia?'Fecha':'Desde'}</label><input type="date" id="ev-ini" value="${esc(d.fecha_ini)}"></div>
+      <div class="field" id="ev-fin-wrap" style="${esUnDia?'display:none':''}"><label>Hasta (incluido)</label><input type="date" id="ev-fin" value="${esc(d.fecha_fin)}"></div>
     </div>
     <div class="field"><label>Notas (opcional)</label>
       <textarea id="ev-desc" placeholder="Teléfono de contacto, motivo…" maxlength="400">${esc(d.descripcion)}</textarea></div>
     <button class="btn pri full" id="ev-ok">${nuevo?'Guardar evento':'Guardar cambios'}</button>
     ${!nuevo?`<button class="btn dan full" data-act="evento-borrar" data-id="${d.id}" style="margin-top:10px">${svg('papelera')} Borrar evento</button>`:''}`,
   ()=>{
-    let tipo=d.tipo;
+    let tipo=d.tipo, unDia=esUnDia;
     $('#ev-tipo').onclick=e=>{const b=e.target.closest('button');if(!b)return;
       tipo=b.dataset.v; [...$('#ev-tipo').children].forEach(x=>x.classList.toggle('on',x.dataset.v===tipo))};
+    $('#ev-dur').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+      unDia=b.dataset.m==='uno';
+      [...$('#ev-dur').children].forEach(x=>x.classList.toggle('on',x.dataset.m===(unDia?'uno':'varios')));
+      $('#ev-fin-wrap').style.display=unDia?'none':'block';
+      $('#ev-lbl-ini').textContent=unDia?'Fecha':'Desde'};
     $('#ev-ok').onclick=async()=>{
       const tit=$('#ev-tit').value.trim(); if(!tit) return aviso('Ponle un nombre');
-      const ini=$('#ev-ini').value, fin=$('#ev-fin').value;
+      const ini=$('#ev-ini').value;
+      const fin=unDia?ini:$('#ev-fin').value;
       if(!ini||!fin||fin<ini) return aviso('Las fechas no cuadran');
       const base={titulo:tit,descripcion:$('#ev-desc').value.trim(),fecha_ini:ini,fecha_fin:fin,tipo};
       if(nuevo){ if(!C.eventos) C.eventos=[]; C.eventos.unshift({id:uid(),creado:Date.now(),...base}) }
@@ -2341,7 +2356,7 @@ document.addEventListener('click',async e=>{
       }
       case 'nota-convertir': hojaConvertir('nota',id); break;
       case 'tarea-convertir': hojaConvertir('tarea',id); break;
-      case 'nuevo-evento': editorEvento(null,{fecha:diaAgenda,fecha_fin:sumaDias(diaAgenda,1)}); break;
+      case 'nuevo-evento': editorEvento(null,{fecha:diaAgenda}); break;
       case 'ver-evento': editorEvento(id); break;
       case 'evento-borrar':{
         if(!confirm('¿Borrar este evento?'))break;
@@ -2482,6 +2497,14 @@ setInterval(()=>{
 (async function(){
   await Almacen.iniciar();
   await Cerrojo.arrancar();
+  /* Migración: bloques creados como 00:00-23:59 antes de existir "todo el día" */
+  let migrado=false;
+  (C.bloques||[]).forEach(b=>{
+    if(!b.todo_el_dia && b.ini==='00:00' && (b.fin==='23:59'||b.fin==='23:55')){
+      b.todo_el_dia=true; b.categoria=b.categoria||'celebra'; migrado=true;
+    }
+  });
+  if(migrado) await guardar();
   $('#hoy-fecha').textContent=fechaLarga(hoyISO());
   pintarNav();
   if(Almacen.modo==='ram') setTimeout(()=>aviso('Este navegador no deja guardar: los datos se perderán al cerrar'),1200);
