@@ -8,7 +8,7 @@
    abriendo la anterior durante días.
    ============================================================ */
 
-const VERSION = 'brujula-v1';
+const VERSION = 'brujula-v2';
 
 const SHELL = [
   './',
