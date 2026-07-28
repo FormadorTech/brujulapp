@@ -496,6 +496,9 @@ const Almacen=(()=>{
   return {
     get modo(){return modo},
     async iniciar(){
+      /* Pedir persistencia explícita a Android: sin esto el navegador
+         puede borrar IndexedDB en cualquier momento sin avisar. */
+      if(navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{});
       db=await abrirIDB();
       if(db){ modo='idb'; return }
       if(typeof window.storage==='object' && window.storage && window.storage.get){ modo='cstore'; return }
