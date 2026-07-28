@@ -359,6 +359,36 @@ details.faq p{font-size:13.5px;color:var(--tx2);margin:10px 0 0;line-height:1.6}
   padding:10px 14px;margin-bottom:12px;font-size:12.5px;font-weight:650;color:var(--coral);
   display:flex;align-items:center;gap:9px}
 
+
+/* ============ NOTAS ============ */
+.nota-card{background:var(--surf);border-radius:var(--r);padding:14px 15px;
+  border:1px solid var(--line);margin-bottom:9px;cursor:pointer;
+  display:flex;gap:12px;align-items:flex-start}
+.nota-card.fijada{border-color:var(--ambar)}
+.nota-card.recordatorio-hoy{border-color:var(--coral);background:var(--coral-d)}
+.nota-icono{width:34px;height:34px;border-radius:10px;background:var(--bg2);
+  display:grid;place-items:center;flex:none}
+.nota-body{flex:1;min-width:0}
+.nota-tit{font-weight:650;font-size:14px;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;margin-bottom:3px}
+.nota-pre{font-size:12.5px;color:var(--tx2);line-height:1.45;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nota-meta{display:flex;gap:7px;flex-wrap:wrap;margin-top:7px;align-items:center}
+.rec-badge{font:600 11px var(--mono);padding:2px 7px;border-radius:99px;
+  background:var(--coral);color:#fff}
+.rec-badge.pronto{background:var(--ambar);color:#000}
+.rec-badge.futuro{background:var(--surf2);color:var(--tx2)}
+
+/* ============ EVENTOS MULTI-DÍA ============ */
+.evento-banner{border-radius:var(--r-s);padding:9px 13px;margin-bottom:7px;
+  display:flex;align-items:center;gap:10px;cursor:pointer}
+.evento-banner .ev-tit{font-weight:700;font-size:13.5px}
+.evento-banner .ev-meta{font-size:11.5px;opacity:.8;margin-top:1px}
+.evento-ausencia{background:var(--coral-d);border:1px solid var(--coral);color:var(--coral)}
+.evento-viaje{background:var(--ambar-d);border:1px solid var(--ambar);color:var(--ambar)}
+.evento-festivo{background:var(--menta-d);border:1px solid var(--menta);color:var(--menta)}
+.evento-otro{background:var(--lila-d);border:1px solid var(--lila);color:var(--lila)}
+
 /* ============ TIMELINE VISUAL (Agenda) ============ */
 .tl-wrap{background:var(--surf);border-radius:var(--r);padding:10px 12px 9px;
   margin-bottom:12px;border:1px solid var(--line)}
@@ -416,6 +446,7 @@ details.faq p{font-size:13.5px;color:var(--tx2);margin:10px 0 0;line-height:1.6}
     <section class="view" id="v-tareas"></section>
     <section class="view" id="v-agenda"></section>
     <section class="view" id="v-progreso"></section>
+    <section class="view" id="v-notas"></section>
     <section class="view" id="v-ajustes"></section>
   </main>
 
@@ -474,6 +505,9 @@ const I = {
   link:'<path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"/>',
   nota:'<path d="M15 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h6M8 13h8M8 17h5"/>',
   imagen:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M21 16l-5-5-9 9"/>',
+  evento:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h4M8 18h2"/>',
+  convertir:'<path d="M7 16V4m0 0L3 8m4-4 4 4"/><path d="M17 8v12m0 0 4-4m-4 4-4-4"/>',
+  nota_fija:'<path d="M12 2l3 7h7l-5.5 4 2 7L12 16l-6.5 4 2-7L2 9h7z"/>',
   tick:'<path d="M4 12l5 5L20 6"/>',
   mas:'<path d="M12 5v14M5 12h14"/>',
   papelera:'<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/>',
@@ -611,7 +645,7 @@ const Cripto=(()=>{
 /* ══════════════ 3. ESTADO ══════════════ */
 const nuevaCaja=()=>({
   v:1, creado:Date.now(),
-  items:[], tareas:[], bloques:[], sesiones:[], diarios:[],
+  items:[], tareas:[], bloques:[], sesiones:[], diarios:[], notas:[], eventos:[],
   ajustes:{tema:'noche', foco:{trabajo:25,pausa:5}, diaIni:7, diaFin:23,
            autobloqueo:120, borrarTras:0, nombre:'', sonido:true}
 });
@@ -698,6 +732,7 @@ const Cerrojo=(()=>{
       const txt=await Almacen.leer();
       C=await Cripto.descifrar(txt,pin);
       C.ajustes=Object.assign(nuevaCaja().ajustes,C.ajustes||{});
+      C.notas=C.notas||[]; C.eventos=C.eventos||[];
       PIN=pin; intentos=0; entrar();
     }catch(e){
       intentos++; vibrar([40,60,40]);
@@ -769,7 +804,7 @@ const VISTAS=[
   {id:'bandeja', t:'Bandeja',  ic:'bandeja'},
   {id:'tareas',  t:'Tareas',   ic:'tareas'},
   {id:'agenda',  t:'Agenda',   ic:'agenda'},
-  {id:'progreso',t:'Progreso', ic:'progreso'}
+  {id:'notas',   t:'Notas',    ic:'nota'}
 ];
 function pintarNav(){
   const n=C.items.filter(i=>!i.archivado&&!i.procesado).length;
@@ -795,7 +830,7 @@ function irA(id){
   $('#vista-tit').textContent = v?v.t:'Ajustes';
   $('#hoy-fecha').textContent = fechaLarga(hoyISO());
   pintarNav(); pintarBarraDia();
-  ({hoy:pintaHoy,bandeja:pintaBandeja,tareas:pintaTareas,agenda:pintaAgenda,progreso:pintaProgreso,ajustes:pintaAjustes}[id]||(()=>{}))();
+  ({hoy:pintaHoy,bandeja:pintaBandeja,tareas:pintaTareas,agenda:pintaAgenda,notas:pintaNotas,progreso:pintaProgreso,ajustes:pintaAjustes}[id]||(()=>{}))();
   $('#main').scrollTop=0;
   $('#fab').classList.toggle('hidden', id==='ajustes');
 }
@@ -953,6 +988,36 @@ function htmlTimeline(bl, diaSeleccionado){
     <div class="tl-horas">${horas}</div></div>`;
 }
 
+
+/* ══════════════ 7c. HELPERS NOTAS / EVENTOS ══════════════ */
+function diasEntre(a,b){ return Math.round((deISO(b)-deISO(a))/864e5) }
+function fechaCorta(iso){
+  if(!iso) return '';
+  const d=deISO(iso), hoy=new Date();
+  if(iso===hoyISO()) return 'hoy';
+  if(iso===sumaDias(hoyISO(),1)) return 'mañana';
+  if(iso===sumaDias(hoyISO(),-1)) return 'ayer';
+  return `${d.getDate()} ${MESES[d.getMonth()].slice(0,3)}`;
+}
+function estadoRecordatorio(iso){
+  if(!iso) return null;
+  const hoy=hoyISO();
+  if(iso<hoy) return 'vencido';
+  if(iso===hoy) return 'hoy';
+  if(iso<=sumaDias(hoy,3)) return 'pronto';
+  return 'futuro';
+}
+function colorEvento(tipo){
+  return {ausencia:'var(--coral)',viaje:'var(--ambar)',festivo:'var(--menta)',otro:'var(--lila)'}[tipo]||'var(--lila)';
+}
+function eventosDeHoy(fecha){
+  return (C.eventos||[]).filter(e=>e.fecha_ini<=fecha&&e.fecha_fin>=fecha);
+}
+function recordatoriosDeHoy(){
+  const hoy=hoyISO();
+  return (C.notas||[]).filter(n=>!n.archivada&&n.recordatorio&&n.recordatorio<=hoy);
+}
+
 /* ══════════════ 8. VISTA · HOY ══════════════ */
 function pintaHoy(){
   const f=hoyISO(), d=diarioDe(f), t=siguienteTarea();
@@ -965,6 +1030,38 @@ function pintaHoy(){
 
   /* Cuenta atrás al próximo bloque */
   h+=htmlCountdown();
+
+  /* Recordatorios de notas vencidos o de hoy */
+  const recs=recordatoriosDeHoy();
+  if(recs.length){
+    h+=`<div class="sec-head" style="margin-top:0;margin-bottom:4px"><h2>📌 Recordatorios</h2><span class="eyebrow">${recs.length}</span></div>`;
+    recs.slice(0,3).forEach(n=>{
+      const est=estadoRecordatorio(n.recordatorio);
+      h+=`<div class="nota-card recordatorio-hoy" data-act="ver-nota" data-id="${n.id}">
+        <div class="nota-icono">${svg('nota')}</div>
+        <div class="nota-body">
+          <div class="nota-tit">${esc(n.titulo||n.cuerpo.slice(0,60))}</div>
+          <div class="nota-pre">${esc((n.titulo?n.cuerpo:n.cuerpo.slice(60)).slice(0,100))}</div>
+          <div class="nota-meta"><span class="rec-badge">${est==='vencido'?'Vencido':'Hoy'}</span></div>
+        </div>
+      </div>`;
+    });
+  }
+
+  /* Eventos del día */
+  const evHoy=eventosDeHoy(f);
+  if(evHoy.length){
+    evHoy.forEach(ev=>{
+      const dia=diasEntre(ev.fecha_ini,f)+1, total=diasEntre(ev.fecha_ini,ev.fecha_fin)+1;
+      h+=`<div class="evento-banner evento-${ev.tipo}" data-act="ver-evento" data-id="${ev.id}">
+        <div style="flex:1">
+          <div class="ev-tit">${esc(ev.titulo)}</div>
+          <div class="ev-meta">${total>1?`Día ${dia} de ${total} · `:''}${fechaCorta(ev.fecha_ini)}${total>1?' → '+fechaCorta(ev.fecha_fin):''}</div>
+        </div>
+        <div style="font-size:20px">${{ausencia:'🚫',viaje:'✈️',festivo:'🎉',otro:'📅'}[ev.tipo]||'📅'}</div>
+      </div>`;
+    });
+  }
 
   /* Modo supervivencia: energía baja → interfaz mínima */
   if(d&&d.energia===1&&t){
@@ -1219,6 +1316,22 @@ function pintaAgenda(){
     <button class="btn sm pri" data-act="nuevo-bloque">${svg('mas')} Bloque</button>
   </div>`;
 
+  /* Eventos multi-día que incluyen este día */
+  const evsDia=(C.eventos||[]).filter(e=>e.fecha_ini<=diaAgenda&&e.fecha_fin>=diaAgenda);
+  if(evsDia.length){
+    h+=evsDia.map(ev=>{
+      const dia=diasEntre(ev.fecha_ini,diaAgenda)+1, total=diasEntre(ev.fecha_ini,ev.fecha_fin)+1;
+      return `<div class="evento-banner evento-${ev.tipo}" data-act="ver-evento" data-id="${ev.id}">
+        <div style="flex:1">
+          <div class="ev-tit">${esc(ev.titulo)}</div>
+          <div class="ev-meta">${total>1?`Día ${dia}/${total} · `:''}${fechaCorta(ev.fecha_ini)}${total>1?' → '+fechaCorta(ev.fecha_fin):''}</div>
+        </div>
+        <div style="font-size:18px">${{ausencia:'🚫',viaje:'✈️',festivo:'🎉',otro:'📅'}[ev.tipo]||'📅'}</div>
+      </div>`;
+    }).join('');
+  }
+  h+=`<button class="btn ghost sm" data-act="nuevo-evento" style="margin-bottom:8px;width:100%">${svg('evento')} + Añadir evento de varios días</button>`;
+
   /* Timeline visual del día */
   h+=htmlTimeline(bl, diaAgenda);
 
@@ -1252,6 +1365,66 @@ function pintaAgenda(){
   }
   $('#v-agenda').innerHTML=h;
   $('#v-agenda').querySelector('.datebar').onclick=e=>{const b=e.target.closest('.dpick');if(b){diaAgenda=b.dataset.d;pintaAgenda()}};
+}
+
+
+/* ══════════════ 11b. VISTA · NOTAS ══════════════ */
+let filtroNotas = 'activas';
+function pintaNotas(){
+  const notas = C.notas||[];
+  const hoy = hoyISO();
+  const F = {
+    activas: n=>!n.archivada,
+    recordatorio: n=>!n.archivada&&!!n.recordatorio,
+    archivadas: n=>!!n.archivada
+  };
+  const lista = notas.filter(F[filtroNotas]||F.activas)
+    .sort((a,b)=>{
+      if(a.fijada!==b.fijada) return a.fijada?-1:1;
+      const ar=a.recordatorio||'', br=b.recordatorio||'';
+      if(ar&&br) return ar.localeCompare(br);
+      if(ar) return -1; if(br) return 1;
+      return b.creado-a.creado;
+    });
+  const venc=notas.filter(n=>!n.archivada&&n.recordatorio&&n.recordatorio<=hoy).length;
+
+  let h=`<div class="chips" id="notas-chips">
+    <button class="chip ${filtroNotas==='activas'?'on':''}" data-f="activas">Todas</button>
+    <button class="chip ${filtroNotas==='recordatorio'?'on':''}" data-f="recordatorio">
+      Con fecha${venc?` <b style="color:var(--coral)">(${venc})</b>`:''}
+    </button>
+    <button class="chip ${filtroNotas==='archivadas'?'on':''}" data-f="archivadas">Archivadas</button>
+  </div>`;
+
+  if(!lista.length){
+    h+=`<div class="empty">${svg('nota')}<p>${filtroNotas==='archivadas'?'Nada archivado':'Sin notas aún'}</p>
+      <small>${filtroNotas==='archivadas'?'':'Las notas son para guardar ideas, listas, recordatorios… lo que no encaja en tareas ni en agenda.'}</small>
+    </div>`;
+  } else {
+    lista.forEach(n=>{
+      const est=estadoRecordatorio(n.recordatorio);
+      const esHoyRec=est==='hoy'||est==='vencido';
+      const cuerpoPreview=(n.titulo?n.cuerpo:n.cuerpo||'').slice(0,120);
+      h+=`<div class="nota-card ${n.fijada?'fijada':''} ${esHoyRec?'recordatorio-hoy':''}" data-act="ver-nota" data-id="${n.id}">
+        <div class="nota-icono">${svg(n.fijada?'nota_fija':'nota')}</div>
+        <div class="nota-body">
+          <div class="nota-tit">${esc(n.titulo||n.cuerpo.slice(0,60)||'Sin título')}</div>
+          ${cuerpoPreview?`<div class="nota-pre">${esc(cuerpoPreview)}</div>`:''}
+          <div class="nota-meta">
+            ${(n.etiquetas||[]).map(e=>`<span class="tag">#${esc(e)}</span>`).join('')}
+            ${n.recordatorio?`<span class="rec-badge ${est==='futuro'?'futuro':est==='pronto'?'pronto':''}">${fechaCorta(n.recordatorio)}</span>`:''}
+          </div>
+        </div>
+      </div>`;
+    });
+  }
+  h+=`<button class="btn pri full" data-act="nueva-nota" style="margin-top:14px">${svg('nota')} Nueva nota</button>`;
+
+  $('#v-notas').innerHTML=h;
+  $('#notas-chips').onclick=e=>{
+    const b=e.target.closest('.chip'); if(!b)return;
+    filtroNotas=b.dataset.f; pintaNotas();
+  };
 }
 
 /* ══════════════ 12. GRÁFICOS (SVG a mano, sin librerías) ══════════════ */
@@ -1491,7 +1664,7 @@ function pintaAjustes(){
   <details class="faq"><summary>Esto no sustituye a un profesional</summary>
     <p>Es una herramienta de organización, no un tratamiento ni un diagnóstico. Si el TDAH te está complicando la vida, lo que más cambia las cosas es la evaluación y el acompañamiento de un profesional; esta app solo te quita carga de la cabeza mientras tanto.</p></details>
   <p class="eyebrow" style="text-align:center;margin:26px 0 8px">Brújula · funciona sin internet · v1.0</p>`;
-  $('#v-ajustes').innerHTML=h;
+  $('#v-ajustes').innerHTML=hProg+h;
   tamano().then(t=>{
     if(!t||!t.cuota)return;
     const p=t.uso/t.cuota*100;
@@ -1531,7 +1704,8 @@ function abrirCaptura(txtInicial){
     <div class="grid2" style="margin-top:10px">
       <button class="btn" id="cap-tarea">Es una tarea</button>
       <button class="btn" id="cap-bloque">Va a la agenda</button>
-    </div>`,()=>{
+    </div>
+    <button class="btn ghost full" id="cap-nota" style="margin-top:8px">${svg('nota')} Guardar como nota</button>`,()=>{
     setTimeout(()=>$('#cap-txt').focus(),120);
     $('#cap-img').onclick=()=>$('#filepick').click();
     $('#cap-pegar').onclick=async()=>{
@@ -1546,6 +1720,7 @@ function abrirCaptura(txtInicial){
     $('#cap-ok').onclick=()=>guardarCaptura('item');
     $('#cap-tarea').onclick=()=>guardarCaptura('tarea');
     $('#cap-bloque').onclick=()=>guardarCaptura('bloque');
+    $('#cap-nota').onclick=()=>guardarCaptura('nota');
   });
 }
 $('#filepick').onchange=async e=>{
@@ -1612,11 +1787,16 @@ async function guardarCaptura(destino){
   }else if(destino==='bloque'){
     imgTemp=null; await guardar(); cerrarHoja();
     return editorBloque(null,{titulo:titulo||'Nuevo bloque',fecha:diaAgenda});
+  }else if(destino==='nota'){
+    if(!C.notas) C.notas=[];
+    C.notas.unshift({id:uid(),titulo:titulo||'',cuerpo:txt||'',recordatorio:'',etiquetas:tags,fijada:false,archivada:false,creado:Date.now()});
+    aviso('Guardado como nota');
   }else{
     aviso('En la bandeja. Fuera de tu cabeza.');
   }
   imgTemp=null;
-  await guardar(); sonar(740,.09); vibrar(12); cerrarHoja(); irA(destino==='tarea'?'tareas':'bandeja');
+  await guardar(); sonar(740,.09); vibrar(12); cerrarHoja();
+  irA(destino==='tarea'?'tareas':destino==='nota'?'notas':'bandeja');
 }
 
 /* ---------- DETALLE DE ITEM ---------- */
@@ -1638,6 +1818,7 @@ function detalleItem(id){
       <button class="btn pri" data-act="item-a-tarea" data-id="${i.id}">${svg('tareas')} A tareas</button>
       <button class="btn" data-act="item-a-bloque" data-id="${i.id}">${svg('cal_mas')} A agenda</button>
     </div>
+    <button class="btn full ghost" data-act="item-a-nota" data-id="${i.id}" style="margin-top:8px">${svg('nota')} A notas</button>
     <button class="btn full ghost" data-act="item-archivar" data-id="${i.id}" style="margin-top:10px">
       ${i.archivado?'Devolver a la bandeja':'Archivar'}</button>
     <button class="btn dan full" data-act="item-borrar" data-id="${i.id}" style="margin-top:10px">${svg('papelera')} Borrar</button>`);
@@ -1714,6 +1895,105 @@ function editorTarea(id){
       await guardar(); cerrarHoja(); aviso(nuevo?'Tarea creada':'Guardado'); irA('tareas');
     };
   });
+}
+
+
+/* ---------- EDITOR DE NOTA ---------- */
+function editorNota(id){
+  const n=id?C.notas.find(x=>x.id===id):null;
+  const nuevo=!n;
+  const d={titulo:'',cuerpo:'',recordatorio:'',etiquetas:[],fijada:false,archivada:false,...(n||{})};
+  const etiqStr=(d.etiquetas||[]).join(' ');
+  hoja(`<h2>${nuevo?'Nueva nota':'Editar nota'}</h2>
+    <div class="field"><label>Título (opcional)</label>
+      <input id="n-tit" value="${esc(d.titulo)}" placeholder="Ej.: Lista de la compra" maxlength="120"></div>
+    <div class="field"><label>Contenido</label>
+      <textarea id="n-cuerpo" style="min-height:140px" placeholder="Escribe lo que necesites guardar…" maxlength="4000">${esc(d.cuerpo)}</textarea></div>
+    <div class="grid2">
+      <div class="field"><label>Recordatorio (fecha)</label>
+        <input type="date" id="n-rec" value="${esc(d.recordatorio)}"></div>
+      <div class="field"><label>Etiquetas</label>
+        <input id="n-tags" value="${esc(etiqStr)}" placeholder="idea trabajo personal" maxlength="80"></div>
+    </div>
+    <div class="row" style="margin-bottom:4px">
+      <button class="btn sm ${d.fijada?'pri':''}" id="n-fija">${svg('nota_fija')} ${d.fijada?'Fijada':'Fijar'}</button>
+    </div>
+    <button class="btn pri full" id="n-ok" style="margin-top:6px">${nuevo?'Guardar nota':'Guardar cambios'}</button>
+    ${!nuevo?`<div class="grid2" style="margin-top:10px">
+        <button class="btn" data-act="nota-convertir" data-id="${d.id}">${svg('convertir')} Convertir en…</button>
+        <button class="btn" data-act="nota-archivar" data-id="${d.id}">${d.archivada?'Recuperar':'Archivar'}</button>
+      </div>
+      <button class="btn dan full" data-act="nota-borrar" data-id="${d.id}" style="margin-top:10px">${svg('papelera')} Borrar nota</button>`:''}`,
+  ()=>{
+    let fijada=d.fijada;
+    $('#n-fija').onclick=()=>{ fijada=!fijada; $('#n-fija').classList.toggle('pri',fijada); $('#n-fija').textContent=(fijada?'★ Fijada':'☆ Fijar') };
+    $('#n-ok').onclick=async()=>{
+      const cuerpo=$('#n-cuerpo').value.trim();
+      if(!cuerpo&&!$('#n-tit').value.trim()) return aviso('Escribe algo');
+      const tags=$('#n-tags').value.trim().split(/[\s,]+/).filter(Boolean).map(s=>s.replace(/^#/,'').toLowerCase()).slice(0,6);
+      const base={titulo:$('#n-tit').value.trim(),cuerpo,recordatorio:$('#n-rec').value,etiquetas:tags,fijada};
+      if(nuevo) C.notas.unshift({id:uid(),creado:Date.now(),archivada:false,...base});
+      else Object.assign(n,base);
+      await guardar(); cerrarHoja(); sonar(740,.09); vibrar(12); irA('notas');
+    };
+  });
+}
+
+/* ---------- EDITOR DE EVENTO MULTI-DÍA ---------- */
+function editorEvento(id, pre){
+  const ev=id?(C.eventos||[]).find(x=>x.id===id):null;
+  const nuevo=!ev;
+  const hoy=hoyISO();
+  const d={titulo:'',descripcion:'',fecha_ini:pre?.fecha||hoy,fecha_fin:pre?.fecha_fin||sumaDias(hoy,1),tipo:'ausencia',...(ev||{})};
+  const TIPOS=[
+    {v:'ausencia',e:'🚫',l:'Ausencia de persona'},
+    {v:'viaje',   e:'✈️',l:'Viaje o desplazamiento'},
+    {v:'festivo', e:'🎉',l:'Festivo / evento especial'},
+    {v:'otro',    e:'📅',l:'Otro bloqueo de días'}
+  ];
+  hoja(`<h2>${nuevo?'Evento de varios días':'Editar evento'}</h2>
+    <p class="lead">Para bloquear días completos: ausencias, viajes, festivos…</p>
+    <div class="field"><label>Qué es</label>
+      <input id="ev-tit" value="${esc(d.titulo)}" placeholder="Ej.: María en formación" maxlength="110"></div>
+    <div class="field"><label>Tipo</label>
+      <div class="seg mini" id="ev-tipo">
+        ${TIPOS.map(t=>`<button data-v="${t.v}" class="${d.tipo===t.v?'on':''}">${t.e} ${t.l}</button>`).join('')}
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Desde</label><input type="date" id="ev-ini" value="${esc(d.fecha_ini)}"></div>
+      <div class="field"><label>Hasta (incluido)</label><input type="date" id="ev-fin" value="${esc(d.fecha_fin)}"></div>
+    </div>
+    <div class="field"><label>Notas (opcional)</label>
+      <textarea id="ev-desc" placeholder="Teléfono de contacto, motivo…" maxlength="400">${esc(d.descripcion)}</textarea></div>
+    <button class="btn pri full" id="ev-ok">${nuevo?'Guardar evento':'Guardar cambios'}</button>
+    ${!nuevo?`<button class="btn dan full" data-act="evento-borrar" data-id="${d.id}" style="margin-top:10px">${svg('papelera')} Borrar evento</button>`:''}`,
+  ()=>{
+    let tipo=d.tipo;
+    $('#ev-tipo').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+      tipo=b.dataset.v; [...$('#ev-tipo').children].forEach(x=>x.classList.toggle('on',x.dataset.v===tipo))};
+    $('#ev-ok').onclick=async()=>{
+      const tit=$('#ev-tit').value.trim(); if(!tit) return aviso('Ponle un nombre');
+      const ini=$('#ev-ini').value, fin=$('#ev-fin').value;
+      if(!ini||!fin||fin<ini) return aviso('Las fechas no cuadran');
+      const base={titulo:tit,descripcion:$('#ev-desc').value.trim(),fecha_ini:ini,fecha_fin:fin,tipo};
+      if(nuevo){ if(!C.eventos) C.eventos=[]; C.eventos.unshift({id:uid(),creado:Date.now(),...base}) }
+      else Object.assign(ev,base);
+      await guardar(); cerrarHoja(); sonar(740,.09); vibrar(12); irA('agenda');
+    };
+  });
+}
+
+/* ---------- HOJA DE CONVERSIÓN ---------- */
+function hojaConvertir(tipo, id){
+  const OPCIONES={
+    tarea: [{act:'convertir-a-nota',ic:'nota',l:'Convertir a nota'},{act:'convertir-a-bloque',ic:'agenda',l:'Mover a agenda'},{act:'convertir-a-item',ic:'bandeja',l:'Mover a bandeja'}],
+    nota:  [{act:'convertir-a-tarea',ic:'tareas',l:'Convertir a tarea'},{act:'convertir-a-bloque',ic:'agenda',l:'Mover a agenda'},{act:'convertir-a-item',ic:'bandeja',l:'Mover a bandeja'}],
+    item:  [{act:'convertir-a-tarea',ic:'tareas',l:'Convertir a tarea'},{act:'convertir-a-nota',ic:'nota',l:'Convertir a nota'},{act:'convertir-a-bloque',ic:'agenda',l:'Mover a agenda'}],
+    bloque:[{act:'convertir-a-tarea',ic:'tareas',l:'Convertir a tarea'},{act:'convertir-a-nota',ic:'nota',l:'Convertir a nota'}]
+  };
+  const ops=(OPCIONES[tipo]||[]).map(o=>`<button class="btn full" data-act="${o.act}" data-id="${id}" data-origen="${tipo}" style="margin-bottom:8px">${svg(o.ic)} ${o.l}</button>`).join('');
+  hoja(`<h2>Convertir en…</h2><p class="lead">El original se archivará y se creará el nuevo tipo.</p>${ops}`);
 }
 
 /* ---------- EDITOR DE BLOQUE ---------- */
@@ -1962,6 +2242,69 @@ document.addEventListener('click',async e=>{
         try{ await navigator.clipboard.writeText(i.url); aviso('Enlace copiado') }
         catch(x){ aviso('Cópialo manualmente') } break;
       }
+
+      case 'nueva-nota': editorNota(null); break;
+      case 'ver-nota': editorNota(id); break;
+      case 'nota-archivar':{
+        const n=C.notas.find(x=>x.id===id); if(!n)break;
+        n.archivada=!n.archivada; await guardar(); cerrarHoja(); irA('notas'); break;
+      }
+      case 'nota-borrar':{
+        if(!confirm('¿Borrar esta nota?'))break;
+        C.notas=C.notas.filter(x=>x.id!==id); await guardar(); cerrarHoja(); irA('notas'); break;
+      }
+      case 'nota-convertir': hojaConvertir('nota',id); break;
+      case 'tarea-convertir': hojaConvertir('tarea',id); break;
+      case 'nuevo-evento': editorEvento(null,{fecha:diaAgenda,fecha_fin:sumaDias(diaAgenda,1)}); break;
+      case 'ver-evento': editorEvento(id); break;
+      case 'evento-borrar':{
+        if(!confirm('¿Borrar este evento?'))break;
+        C.eventos=C.eventos.filter(x=>x.id!==id); await guardar(); cerrarHoja(); irA('agenda'); break;
+      }
+      case 'item-a-nota':{
+        const i=C.items.find(x=>x.id===id); if(!i)break;
+        if(!C.notas) C.notas=[];
+        C.notas.unshift({id:uid(),titulo:i.titulo||'',cuerpo:[i.texto,i.url].filter(Boolean).join('\n'),
+          recordatorio:'',etiquetas:i.etiquetas||[],fijada:false,archivada:false,creado:Date.now()});
+        i.procesado=true; await guardar(); cerrarHoja(); aviso('Ahora es una nota'); irA('notas'); break;
+      }
+      case 'convertir-a-tarea':{
+        const origen=e.target.closest('[data-origen]')?.dataset?.origen||'item';
+        let titulo='',notas='';
+        if(origen==='nota'){ const n=C.notas.find(x=>x.id===id);if(!n)break;titulo=n.titulo||n.cuerpo.slice(0,80);notas=n.cuerpo;n.archivada=true; }
+        else if(origen==='item'){ const i=C.items.find(x=>x.id===id);if(!i)break;titulo=i.titulo;notas=[i.texto,i.url].filter(Boolean).join('\n');i.procesado=true; }
+        else if(origen==='bloque'){ const b=C.bloques.find(x=>x.id===id);if(!b)break;titulo=b.titulo;notas=b.notas||'';b.hecho=true; }
+        C.tareas.unshift({id:uid(),titulo:titulo||'Nueva tarea',notas,pasos:[],est:0,energia:0,prio:1,vence:'',hecha:false,creado:Date.now()});
+        await guardar(); cerrarHoja(); aviso('Convertido a tarea'); irA('tareas'); break;
+      }
+      case 'convertir-a-nota':{
+        const origen=e.target.closest('[data-origen]')?.dataset?.origen||'tarea';
+        if(!C.notas) C.notas=[];
+        let titulo='',cuerpo='';
+        if(origen==='tarea'){ const t=C.tareas.find(x=>x.id===id);if(!t)break;titulo=t.titulo;cuerpo=t.notas||'';t.hecha=true; }
+        else if(origen==='item'){ const i=C.items.find(x=>x.id===id);if(!i)break;titulo=i.titulo;cuerpo=[i.texto,i.url].filter(Boolean).join('\n');i.procesado=true; }
+        else if(origen==='bloque'){ const b=C.bloques.find(x=>x.id===id);if(!b)break;titulo=b.titulo;cuerpo=b.notas||'';b.hecho=true; }
+        C.notas.unshift({id:uid(),titulo,cuerpo,recordatorio:'',etiquetas:[],fijada:false,archivada:false,creado:Date.now()});
+        await guardar(); cerrarHoja(); aviso('Convertido a nota'); irA('notas'); break;
+      }
+      case 'convertir-a-bloque':{
+        const origen=e.target.closest('[data-origen]')?.dataset?.origen||'tarea';
+        let titulo='',notas='';
+        if(origen==='tarea'){ const t=C.tareas.find(x=>x.id===id);if(!t)break;titulo=t.titulo;notas=t.notas||'';t.hecha=true; }
+        else if(origen==='nota'){ const n=C.notas.find(x=>x.id===id);if(!n)break;titulo=n.titulo||n.cuerpo.slice(0,60);notas=n.cuerpo;n.archivada=true; }
+        else if(origen==='item'){ const i=C.items.find(x=>x.id===id);if(!i)break;titulo=i.titulo;notas=[i.texto,i.url].filter(Boolean).join('\n');i.procesado=true; }
+        await guardar(); cerrarHoja();
+        setTimeout(()=>editorBloque(null,{titulo:titulo||'Nuevo bloque',fecha:hoyISO(),notas}),220); break;
+      }
+      case 'convertir-a-item':{
+        const origen=e.target.closest('[data-origen]')?.dataset?.origen||'tarea';
+        let titulo='',texto='';
+        if(origen==='tarea'){ const t=C.tareas.find(x=>x.id===id);if(!t)break;titulo=t.titulo;texto=t.notas||'';t.hecha=true; }
+        else if(origen==='nota'){ const n=C.notas.find(x=>x.id===id);if(!n)break;titulo=n.titulo||n.cuerpo.slice(0,80);texto=n.cuerpo;n.archivada=true; }
+        C.items.unshift({id:uid(),tipo:'nota',titulo,texto,url:'',img:'',etiquetas:[],creado:Date.now(),archivado:false,procesado:false});
+        await guardar(); cerrarHoja(); aviso('Movido a la bandeja'); irA('bandeja'); break;
+      }
+
       case 'cambiar-pin': Cerrojo.pedirCambio(); break;
       case 'poner-pin': Cerrojo.activar(); break;
       case 'quitar-pin':{
@@ -2059,4 +2402,5 @@ setInterval(()=>{
 })();
 </script>
 </body>
-</html>
+</html>  let hProg=`<div class="sec-head"><h2>Progreso</h2></div>
+    <button class="btn full ghost" data-act="ir" data-v="progreso" style="margin-bottom:18px">${svg('progreso')} Ver estadísticas y progreso</button>`;
