@@ -839,7 +839,7 @@ function irA(id){
 function pintarBarraDia(){
   const ini=C.ajustes.diaIni*60, fin=C.ajustes.diaFin*60, span=fin-ini;
   const ahora=ahoraMin(), pct=Math.min(100,Math.max(0,(ahora-ini)/span*100));
-  const bloques=C.bloques.filter(b=>b.fecha===hoyISO());
+  const bloques=C.bloques.filter(b=>b.fecha===hoyISO()&&!b.todo_el_dia);
   let h='';
   h+=`<div class="db-past" style="width:${pct}%"></div>`;
   bloques.forEach(b=>{
@@ -962,6 +962,7 @@ function actualizarContador(){
 
 /* HTML del timeline visual para la Agenda */
 function htmlTimeline(bl, diaSeleccionado){
+  bl=bl.filter(b=>!b.todo_el_dia);
   if(!bl.length) return '';
   const ini=C.ajustes.diaIni*60, fin=C.ajustes.diaFin*60, span=fin-ini;
   const ahora=ahoraMin(), esHoy=diaSeleccionado===hoyISO();
@@ -1021,7 +1022,7 @@ function recordatoriosDeHoy(){
 /* ══════════════ 8. VISTA · HOY ══════════════ */
 function pintaHoy(){
   const f=hoyISO(), d=diarioDe(f), t=siguienteTarea();
-  const bloques=C.bloques.filter(b=>b.fecha===f).sort((a,b)=>hm2min(a.ini)-hm2min(b.ini));
+  const bloques=C.bloques.filter(b=>b.fecha===f&&!b.todo_el_dia).sort((a,b)=>hm2min(a.ini)-hm2min(b.ini));
   const ahora=ahoraMin();
   const proximo=bloques.find(b=>hm2min(b.fin)>ahora);
   const sinLeer=C.items.filter(i=>!i.archivado&&!i.procesado).length;
@@ -1318,7 +1319,7 @@ function pintaAgenda(){
   const dias=Array.from({length:14},(_,i)=>sumaDias(hoyISO(),i-2));
   const bl=C.bloques.filter(b=>b.fecha===diaAgenda).sort((a,b)=>hm2min(a.ini)-hm2min(b.ini));
   const ahora=ahoraMin(), esHoy=diaAgenda===hoyISO();
-  const tot=bl.reduce((a,b)=>a+(hm2min(b.fin)-hm2min(b.ini)),0);
+  const tot=bl.filter(b=>!b.todo_el_dia).reduce((a,b)=>a+(hm2min(b.fin)-hm2min(b.ini)),0);
 
   let h=`<div class="datebar">${dias.map(d=>{
     const dt=deISO(d), tiene=C.bloques.some(b=>b.fecha===d);
